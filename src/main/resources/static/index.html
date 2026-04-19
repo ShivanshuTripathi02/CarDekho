@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CarDekho — Find Your Car</title>
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+        :root {
+            --bg: #f7f7f5;
+            --card: #ffffff;
+            --border: #e3e2dc;
+            --text: #1a1a18;
+            --muted: #6b6b66;
+            --accent: #e8501a;
+            --accent-light: #fff2ee;
+            --green: #1d9e75;
+            --green-light: #e1f5ee;
+            --purple: #534ab7;
+            --purple-light: #eeedfe;
+            --blue: #185fa5;
+            --blue-light: #e6f1fb;
+            --radius: 12px;
+            --shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+        /* ── Header ─────────────────────────────────────── */
+        header { background: var(--card); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+        .logo { font-size: 22px; font-weight: 700; color: var(--accent); }
+        .logo span { color: var(--text); font-weight: 400; font-size: 16px; margin-left: 8px; }
+
+        /* ── Layout ──────────────────────────────────────── */
+        main { max-width: 860px; margin: 0 auto; padding: 40px 20px 80px; }
+
+        /* ── Progress ────────────────────────────────────── */
+        .progress-wrap { margin-bottom: 36px; }
+        .progress-label { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+        .progress-bar { height: 4px; background: var(--border); border-radius: 4px; }
+        .progress-fill { height: 4px; background: var(--accent); border-radius: 4px; transition: width .35s ease; }
+
+        /* ── Step cards ──────────────────────────────────── */
+        .step { display: none; }
+        .step.active { display: block; }
+        .step-title { font-size: 26px; font-weight: 700; margin-bottom: 6px; }
+        .step-sub { font-size: 15px; color: var(--muted); margin-bottom: 28px; }
+
+        /* ── Option grid ─────────────────────────────────── */
+        .options { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin-bottom: 28px; }
+        .opt { background: var(--card); border: 2px solid var(--border); border-radius: var(--radius); padding: 18px 16px; cursor: pointer; transition: border-color .2s, background .2s, transform .1s; text-align: center; }
+        .opt:hover { border-color: var(--accent); transform: translateY(-1px); }
+        .opt.selected { border-color: var(--accent); background: var(--accent-light); }
+        .opt .icon { font-size: 28px; margin-bottom: 8px; }
+        .opt .label { font-size: 14px; font-weight: 600; }
+        .opt .desc { font-size: 12px; color: var(--muted); margin-top: 3px; }
+
+        /* ── Slider ──────────────────────────────────────── */
+        .slider-wrap { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; margin-bottom: 28px; }
+        .slider-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 16px; }
+        .slider-value { font-size: 22px; font-weight: 700; color: var(--accent); }
+        input[type=range] { width: 100%; accent-color: var(--accent); }
+
+        /* ── Toggle rows ─────────────────────────────────── */
+        .toggle-row { display: flex; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 20px; margin-bottom: 10px; }
+        .toggle-label { font-size: 15px; font-weight: 500; }
+        .toggle-sub { font-size: 12px; color: var(--muted); }
+        .toggle { position: relative; width: 44px; height: 24px; }
+        .toggle input { opacity: 0; width: 0; height: 0; }
+        .toggle-track { position: absolute; inset: 0; background: var(--border); border-radius: 12px; transition: background .2s; cursor: pointer; }
+        .toggle input:checked + .toggle-track { background: var(--accent); }
+        .toggle-thumb { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; background: white; border-radius: 50%; transition: transform .2s; pointer-events: none; }
+        .toggle input:checked ~ .toggle-thumb { transform: translateX(20px); }
+
+        /* ── Buttons ─────────────────────────────────────── */
+        .nav { display: flex; gap: 12px; }
+        .btn { padding: 12px 28px; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; border: none; transition: opacity .2s, transform .1s; }
+        .btn:active { transform: scale(0.98); }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-primary:hover { opacity: .9; }
+        .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+        .btn-secondary:hover { border-color: var(--muted); }
+        .btn:disabled { opacity: .4; cursor: not-allowed; }
+
+        /* ── Results ─────────────────────────────────────── */
+        #results { display: none; }
+        .results-header { margin-bottom: 24px; }
+        .results-title { font-size: 24px; font-weight: 700; }
+        .results-sub { font-size: 14px; color: var(--muted); margin-top: 4px; }
+
+        /* ── Car card ────────────────────────────────────── */
+        .car-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; margin-bottom: 14px; display: grid; grid-template-columns: 1fr auto; gap: 16px; box-shadow: var(--shadow); position: relative; }
+        .car-rank { position: absolute; top: -10px; left: 16px; background: var(--accent); color: white; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; }
+        .car-name { font-size: 19px; font-weight: 700; margin-bottom: 2px; }
+        .car-variant { font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+        .car-why { font-size: 13px; color: var(--green); background: var(--green-light); border-radius: 6px; padding: 8px 12px; margin-bottom: 12px; }
+        .car-specs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+        .spec-pill { background: var(--bg); border: 1px solid var(--border); border-radius: 20px; padding: 4px 10px; font-size: 12px; }
+        .spec-pill.fuel { background: var(--blue-light); border-color: #b5d4f4; }
+        .car-pros-cons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px; }
+        .pros li, .cons li { margin-left: 16px; }
+        .pros { color: var(--green); }
+        .cons { color: var(--accent); }
+        .car-price { font-size: 24px; font-weight: 800; color: var(--accent); white-space: nowrap; }
+        .car-rating { font-size: 13px; color: var(--muted); text-align: right; margin-top: 4px; }
+        .stars { color: #f5a623; }
+
+        /* ── AI suggestion panel ─────────────────────────── */
+        .ai-panel { background: var(--card); border: 1px solid #afa9ec; border-radius: var(--radius); padding: 24px; margin-bottom: 20px; box-shadow: var(--shadow); }
+        .ai-header { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+        .ai-badge { background: var(--purple-light); color: var(--purple); font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 20px; }
+        .ai-title { font-size: 17px; font-weight: 700; color: var(--purple); }
+        .ai-body { font-size: 14px; line-height: 1.8; color: var(--text); white-space: pre-wrap; }
+        .ai-disclaimer { font-size: 11px; color: var(--muted); margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border); }
+
+        /* ── Loading ─────────────────────────────────────── */
+        .loading { text-align: center; padding: 60px; font-size: 16px; color: var(--muted); }
+        .spinner { width: 36px; height: 36px; border: 3px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; margin: 0 auto 16px; }
+        .ai-spinner { border-top-color: var(--purple); }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .restart-btn { margin-top: 28px; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo">CarDekho <span>Car Finder</span></div>
+</header>
+
+<main>
+
+    <!-- ── WIZARD ─────────────────────────────────────────────────────── -->
+    <div id="wizard">
+
+        <div class="progress-wrap">
+            <div class="progress-label" id="progress-label">Step 1 of 5</div>
+            <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:20%"></div></div>
+        </div>
+
+        <!-- Step 1: Use case -->
+        <div class="step active" id="step-1">
+            <div class="step-title">What's this car mainly for?</div>
+            <div class="step-sub">Pick the one that fits you best.</div>
+            <div class="options" id="usecase-opts">
+                <div class="opt" data-val="city"><div class="icon">🏙️</div><div class="label">City driving</div><div class="desc">Daily commute, tight parking</div></div>
+                <div class="opt" data-val="family"><div class="icon">👨‍👩‍👧‍👦</div><div class="label">Family trips</div><div class="desc">Weekend outings, school runs</div></div>
+                <div class="opt" data-val="highway"><div class="icon">🛣️</div><div class="label">Highway cruising</div><div class="desc">Long-distance, intercity</div></div>
+                <div class="opt" data-val="offroad"><div class="icon">⛰️</div><div class="label">Adventure / off-road</div><div class="desc">Rough terrain, hills</div></div>
+                <div class="opt" data-val="eco_conscious"><div class="icon">🌱</div><div class="label">Eco-friendly</div><div class="desc">Low emissions, EV or Hybrid</div></div>
+                <div class="opt" data-val="daily_commute"><div class="icon">🔄</div><div class="label">Daily commute</div><div class="desc">Office runs, predictable route</div></div>
+            </div>
+            <div class="nav">
+                <button class="btn btn-primary" id="next-1" disabled onclick="goStep(2)">Next →</button>
+            </div>
+        </div>
+
+        <!-- Step 2: Budget -->
+        <div class="step" id="step-2">
+            <div class="step-title">What's your budget?</div>
+            <div class="step-sub">Drag to set your max budget (in lakhs).</div>
+            <div class="slider-wrap">
+                <div class="slider-header">
+                    <div>Budget range</div>
+                    <div class="slider-value">₹<span id="budget-val">15</span> lakh</div>
+                </div>
+                <input type="range" id="budget-slider" min="4" max="50" value="15" step="0.5"
+                       oninput="document.getElementById('budget-val').textContent = this.value" />
+                <div style="display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:6px">
+                    <span>₹4L</span><span>₹50L</span>
+                </div>
+            </div>
+            <div class="nav">
+                <button class="btn btn-secondary" onclick="goStep(1)">← Back</button>
+                <button class="btn btn-primary" onclick="goStep(3)">Next →</button>
+            </div>
+        </div>
+
+        <!-- Step 3: Fuel -->
+        <div class="step" id="step-3">
+            <div class="step-title">Any fuel preference?</div>
+            <div class="step-sub">Pick one or leave it open.</div>
+            <div class="options" id="fuel-opts">
+                <div class="opt selected" data-val="any"><div class="icon">🔀</div><div class="label">No preference</div><div class="desc">Show me everything</div></div>
+                <div class="opt" data-val="Petrol"><div class="icon">⛽</div><div class="label">Petrol</div><div class="desc">Smooth, widely available</div></div>
+                <div class="opt" data-val="Diesel"><div class="icon">🛢️</div><div class="label">Diesel</div><div class="desc">Better torque, highway trips</div></div>
+                <div class="opt" data-val="Electric"><div class="icon">⚡</div><div class="label">Electric</div><div class="desc">Zero fuel cost</div></div>
+                <div class="opt" data-val="Hybrid"><div class="icon">🔋</div><div class="label">Hybrid</div><div class="desc">Best of both worlds</div></div>
+                <div class="opt" data-val="CNG"><div class="icon">💨</div><div class="label">CNG</div><div class="desc">Lowest running cost</div></div>
+            </div>
+            <div class="nav">
+                <button class="btn btn-secondary" onclick="goStep(2)">← Back</button>
+                <button class="btn btn-primary" onclick="goStep(4)">Next →</button>
+            </div>
+        </div>
+
+        <!-- Step 4: Seats -->
+        <div class="step" id="step-4">
+            <div class="step-title">How many seats do you need?</div>
+            <div class="step-sub">Minimum seats required.</div>
+            <div class="options" id="seats-opts">
+                <div class="opt selected" data-val="4"><div class="icon">👥</div><div class="label">4 seats</div><div class="desc">Couple or solo</div></div>
+                <div class="opt" data-val="5"><div class="icon">👨‍👩‍👧</div><div class="label">5 seats</div><div class="desc">Small family</div></div>
+                <div class="opt" data-val="7"><div class="icon">🚌</div><div class="label">7 seats</div><div class="desc">Large family / group</div></div>
+            </div>
+            <div class="nav">
+                <button class="btn btn-secondary" onclick="goStep(3)">← Back</button>
+                <button class="btn btn-primary" onclick="goStep(5)">Next →</button>
+            </div>
+        </div>
+
+        <!-- Step 5: Must-haves -->
+        <div class="step" id="step-5">
+            <div class="step-title">Any must-haves?</div>
+            <div class="step-sub">Toggle on what you care about.</div>
+            <div class="toggle-row">
+                <div><div class="toggle-label">Sunroof / moonroof</div><div class="toggle-sub">Panoramic or standard</div></div>
+                <label class="toggle"><input type="checkbox" id="toggle-sunroof"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+            </div>
+            <div class="toggle-row">
+                <div><div class="toggle-label">Automatic transmission only</div><div class="toggle-sub">No manual gearbox</div></div>
+                <label class="toggle"><input type="checkbox" id="toggle-auto"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+            </div>
+            <div class="toggle-row" style="margin-bottom:28px">
+                <div><div class="toggle-label">Minimum 4-star safety</div><div class="toggle-sub">GNCAP / BNCAP rated</div></div>
+                <label class="toggle"><input type="checkbox" id="toggle-safety"><div class="toggle-track"></div><div class="toggle-thumb"></div></label>
+            </div>
+            <div class="nav">
+                <button class="btn btn-secondary" onclick="goStep(4)">← Back</button>
+                <button class="btn btn-primary" onclick="submitForm()">🔍 Find my car</button>
+            </div>
+        </div>
+
+    </div><!-- /wizard -->
+
+    <!-- ── RESULTS ──────────────────────────────────────────────────────── -->
+    <div id="results">
+
+        <!-- Loading state -->
+        <div id="loading" class="loading">
+            <div class="spinner" id="main-spinner"></div>
+            <span id="loading-text">Matching cars to your preferences…</span>
+        </div>
+
+        <!-- Results content -->
+        <div id="results-content" style="display:none">
+            <div class="results-header">
+                <div class="results-title" id="results-title">Your shortlist</div>
+                <div class="results-sub" id="results-sub"></div>
+            </div>
+
+            <!-- Dataset car cards rendered here -->
+            <div id="cards-container"></div>
+
+            <!-- AI suggestion panel (shown only on fallback) -->
+            <div id="ai-panel" class="ai-panel" style="display:none">
+                <div class="ai-header">
+                    <span class="ai-badge">✦ Gemini AI</span>
+                    <span class="ai-title">AI-powered suggestions for you</span>
+                </div>
+                <div class="ai-body" id="ai-body"></div>
+                <div class="ai-disclaimer">
+                    These suggestions are generated by Google Gemini AI based on your requirements.
+                    Verify pricing and availability with your local dealer before purchasing.
+                </div>
+            </div>
+
+            <div class="restart-btn">
+                <button class="btn btn-secondary" onclick="restart()">← Start over</button>
+            </div>
+        </div>
+
+    </div><!-- /results -->
+
+</main>
+
+<script>
+    const state = { useCase: null, fuel: 'any', seats: 4, currentStep: 1, totalSteps: 5 };
+    const API_BASE = '/api';
+
+    // ── Wizard navigation ──────────────────────────────────────────────────────
+    function goStep(n) {
+        document.getElementById(`step-${state.currentStep}`).classList.remove('active');
+        state.currentStep = n;
+        document.getElementById(`step-${n}`).classList.add('active');
+        const pct = (n / state.totalSteps) * 100;
+        document.getElementById('progress-fill').style.width = pct + '%';
+        document.getElementById('progress-label').textContent = `Step ${n} of ${state.totalSteps}`;
+    }
+
+    // ── Single-select option groups ────────────────────────────────────────────
+    function setupSingleSelect(containerId, stateKey, nextBtnId) {
+        document.getElementById(containerId).querySelectorAll('.opt').forEach(opt => {
+            opt.addEventListener('click', () => {
+                document.getElementById(containerId).querySelectorAll('.opt').forEach(o => o.classList.remove('selected'));
+                opt.classList.add('selected');
+                state[stateKey] = opt.dataset.val;
+                if (nextBtnId) document.getElementById(nextBtnId).disabled = false;
+            });
+        });
+    }
+    setupSingleSelect('usecase-opts', 'useCase', 'next-1');
+    setupSingleSelect('fuel-opts', 'fuel', null);
+    setupSingleSelect('seats-opts', 'seats', null);
+
+    // ── Submit ─────────────────────────────────────────────────────────────────
+    async function submitForm() {
+        const budget = parseFloat(document.getElementById('budget-slider').value);
+        const payload = {
+            budgetMin: 0,
+            budgetMax: budget,
+            useCase: state.useCase,
+            fuelPreference: state.fuel,
+            minSeats: parseInt(state.seats),
+            needsSunroof: document.getElementById('toggle-sunroof').checked,
+            needsAutomatic: document.getElementById('toggle-auto').checked,
+            minSafetyRating: document.getElementById('toggle-safety').checked ? 4 : 0
+        };
+
+        document.getElementById('wizard').style.display = 'none';
+        document.getElementById('results').style.display = 'block';
+        document.getElementById('loading').style.display = 'block';
+        document.getElementById('results-content').style.display = 'none';
+
+        try {
+            const res = await fetch(`${API_BASE}/recommend`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            renderResults(data);
+        } catch (err) {
+            console.error(err);
+            showError();
+        }
+    }
+
+    // ── Render results ─────────────────────────────────────────────────────────
+    function renderResults(data) {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('results-content').style.display = 'block';
+        document.getElementById('results-sub').textContent = data.summary;
+
+        const cardsContainer = document.getElementById('cards-container');
+        cardsContainer.innerHTML = '';
+
+        // ── Case A: dataset cars found ─────────────────────────────────────────
+        if (data.recommendations && data.recommendations.length > 0) {
+            document.getElementById('results-title').textContent = 'Your shortlist';
+            document.getElementById('ai-panel').style.display = 'none';
+
+            const rankLabels = ['Best Match', '2nd Pick', '3rd Pick', '4th Pick', '5th Pick'];
+            data.recommendations.forEach((item, idx) => {
+                const car = item.car;
+                const range = car.range_km ? `${car.range_km} km range` : `${car.mileage_kmpl} kmpl`;
+                const safetyStars = car.safety_rating > 0 ? `${car.safety_rating}★ safety` : 'Unrated';
+                const userStars = '★'.repeat(Math.round(car.user_rating)) + '☆'.repeat(5 - Math.round(car.user_rating));
+                const prosHtml = (car.pros || []).slice(0, 2).map(p => `<li>${p}</li>`).join('');
+                const consHtml = (car.cons || []).slice(0, 2).map(c => `<li>${c}</li>`).join('');
+
+                cardsContainer.innerHTML += `
+          <div class="car-card">
+            <span class="car-rank">${rankLabels[idx]}</span>
+            <div>
+              <div class="car-name">${car.make} ${car.model}</div>
+              <div class="car-variant">${car.variant} · ${car.year}</div>
+              <div class="car-why">✓ ${item.whyRecommended}</div>
+              <div class="car-specs">
+                <span class="spec-pill fuel">${car.fuel_type}</span>
+                <span class="spec-pill">${car.transmission}</span>
+                <span class="spec-pill">${car.seating_capacity} seats</span>
+                <span class="spec-pill">${range}</span>
+                <span class="spec-pill">${safetyStars}</span>
+                ${car.sunroof ? '<span class="spec-pill">Sunroof</span>' : ''}
+              </div>
+              <div class="car-pros-cons">
+                <ul class="pros">${prosHtml}</ul>
+                <ul class="cons">${consHtml}</ul>
+              </div>
+            </div>
+            <div style="text-align:right;min-width:100px">
+              <div class="car-price">₹${car.price_lakh}L</div>
+              <div class="car-rating"><span class="stars">${userStars}</span><br>${car.user_rating}/5</div>
+            </div>
+          </div>`;
+            });
+        }
+
+        // ── Case B: AI fallback ────────────────────────────────────────────────
+        if (data.aiFallback && data.aiSuggestion) {
+            document.getElementById('results-title').textContent = 'AI Suggestions';
+            const aiPanel = document.getElementById('ai-panel');
+            aiPanel.style.display = 'block';
+            document.getElementById('ai-body').textContent = data.aiSuggestion;
+        } else {
+            document.getElementById('ai-panel').style.display = 'none';
+        }
+    }
+
+    // ── Error fallback ─────────────────────────────────────────────────────────
+    function showError() {
+        document.getElementById('loading').style.display = 'none';
+        document.getElementById('results-content').style.display = 'block';
+        document.getElementById('results-title').textContent = 'Something went wrong';
+        document.getElementById('results-sub').textContent = 'Could not connect to the backend. Make sure it is running on port 8080.';
+        document.getElementById('cards-container').innerHTML = '';
+        document.getElementById('ai-panel').style.display = 'none';
+    }
+
+    // ── Restart ────────────────────────────────────────────────────────────────
+    function restart() {
+        state.useCase = null; state.fuel = 'any'; state.seats = 4; state.currentStep = 1;
+        document.getElementById('results').style.display = 'none';
+        document.getElementById('wizard').style.display = 'block';
+        document.getElementById('cards-container').innerHTML = '';
+        document.getElementById('ai-panel').style.display = 'none';
+        document.querySelectorAll('.opt').forEach(o => o.classList.remove('selected'));
+        document.querySelector('#fuel-opts [data-val="any"]').classList.add('selected');
+        document.querySelector('#seats-opts [data-val="4"]').classList.add('selected');
+        document.getElementById('toggle-sunroof').checked = false;
+        document.getElementById('toggle-auto').checked = false;
+        document.getElementById('toggle-safety').checked = false;
+        document.getElementById('budget-slider').value = 15;
+        document.getElementById('budget-val').textContent = '15';
+        document.getElementById('next-1').disabled = true;
+        goStep(1);
+    }
+</script>
+</body>
+</html>
